@@ -2,8 +2,8 @@
 
 namespace Nightjar\Slug\Tests;
 
+use Override;
 use Nightjar\Slug\Slug;
-use InvalidArgumentException;
 use SilverStripe\Control\Director;
 use SilverStripe\Core\Config\Config;
 use SilverStripe\Dev\FunctionalTest;
@@ -33,20 +33,18 @@ class SlugHandlerTest extends FunctionalTest
      * fixture classes, and here we are also testing defining a service to apply the extension works.
      * This is important for e.g. backwards compatiblity aliases
      */
+    #[Override]
     public static function getExtraDataObjects()
     {
         $config = Config::modify();
-        $config->set(Injector::class, 'JournalistSlug', [
-            'class' => Slug::class,
-            'constructor' => ['Name', 'NewsPages'],
+        $config->set(Journalist::class, 'extensions', [
+            Slug::class . '("Name")'
         ]);
-        $config->merge(Journalist::class, 'extensions', ['JournalistSlug']);
 
-        // Do what we actually came here for
         return parent::getExtraDataObjects();
     }
 
-    protected function setUp(): void            
+    protected function setUp(): void
     {
         parent::setUp();
         $config = Config::modify();
@@ -73,21 +71,21 @@ class SlugHandlerTest extends FunctionalTest
         $news->Journalists()->add($jim);
 
         $output = $this->get('news/');
-        $this->assertEquals('Index ok', $output->getBody());
+        $this->assertEquals('Index ok', trim((string) $output->getBody()));
         $output = $this->get('news/nonsense/first-news');
         $this->assertEquals(404, $output->getStatusCode());
 
         $output = $this->get('news/stories/');
         $this->assertEquals(404, $output->getStatusCode());
         $output = $this->get('news/stories/first-news');
-        $this->assertEquals('First News', $output->getBody());
+        $this->assertEquals('First News', trim((string) $output->getBody()));
         $output = $this->get('news/first-news');
         $this->assertEquals(404, $output->getStatusCode());
 
         $output = $this->get('news/contributors/');
         $this->assertEquals(404, $output->getStatusCode());
         $output = $this->get('news/contributors/jimbo-the-journo');
-        $this->assertEquals('Jimbo the Journo', $output->getBody());
+        $this->assertEquals('Jimbo the Journo', trim((string) $output->getBody()));
         $output = $this->get('news/jimbo-the-journo');
         $this->assertEquals(404, $output->getStatusCode());
 

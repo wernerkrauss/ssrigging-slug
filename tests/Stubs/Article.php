@@ -5,10 +5,11 @@ namespace Nightjar\Slug\Tests\Stubs;
 use ReflectionProperty;
 use SilverStripe\Dev\TestOnly;
 use SilverStripe\ORM\DataObject;
-use SilverStripe\Control\Controller;
 
 class Article extends DataObject implements TestOnly
 {
+    private static $table_name = 'Article';
+
     private static $extensions = [
         'Nightjar\Slug\Slug("Title", "Parent", true)'
     ];
@@ -30,7 +31,6 @@ class Article extends DataObject implements TestOnly
     {
         if (!$this->reflectedChanges) {
             $this->reflectedChanges = new ReflectionProperty(DataObject::class, 'changed');
-            $this->reflectedChanges->setAccessible(true);
         }
         $this->onBeforeWrite();
         $this->reflectedChanges->setValue($this, []);

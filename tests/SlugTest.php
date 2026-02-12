@@ -2,16 +2,15 @@
 
 namespace Nightjar\Slug\Tests;
 
-use Nightjar\Slug\Slug;
 use InvalidArgumentException;
-use UnexpectedValueException;
-use SilverStripe\Dev\SapphireTest;
-use SilverStripe\Core\Config\Config;
+use Nightjar\Slug\Slug;
 use Nightjar\Slug\Tests\Stubs\Article;
 use Nightjar\Slug\Tests\Stubs\Blitzem;
-use Nightjar\Slug\Tests\Stubs\NewsPage;
-use SilverStripe\Core\Injector\Injector;
 use Nightjar\Slug\Tests\Stubs\Journalist;
+use Nightjar\Slug\Tests\Stubs\NewsPage;
+use SilverStripe\Core\Config\Config;
+use SilverStripe\Dev\SapphireTest;
+use UnexpectedValueException;
 
 class SlugTest extends SapphireTest
 {
@@ -53,18 +52,16 @@ class SlugTest extends SapphireTest
 
         $this->expectException(InvalidArgumentException::class);
         // Try to go through the Blitzem to get to the tasty Lettuce!
-        Blitzem::create();
+        //we need to extend onBeforeWrite to ensure setOwner() is called
+        Blitzem::create()->extend('onBeforeWrite');
     }
 
     public function testSlugsWillSetAndSanitiseOnSave()
     {
         $config = Config::modify();
-        $config->set(Injector::class, 'JournalistSlug', [
-            'class' => Slug::class,
-            'constructor' => ['Name', 'NewsPages'],
+        $config->set(Journalist::class, 'extensions', [
+            Slug::class . '("Name", "NewsPages")'
         ]);
-        $config->merge(Journalist::class, 'extensions', ['JournalistSlug']);
-
         $journo = Journalist::create();
         $journo->update(['Name' => 'Ash Katchum!'])->extend('onBeforeWrite');
         $this->assertEquals('ash-katchum', $journo->URLSlug, 'initial write should sanitise');
@@ -76,7 +73,7 @@ class SlugTest extends SapphireTest
     public function testSlugKeepsParity()
     {
         $newArticle = Article::create();
-        
+
         $newArticle->update(['Title' => 'Second News'])->fakeWrite();
         $this->assertEquals('second-news', $newArticle->URLSlug);
 

@@ -1,5 +1,6 @@
 Nightjar\Slug\Tests\Stubs\NewsPage:
   holder:
+    Title: News Holder
 Nightjar\Slug\Tests\Stubs\Article:
   one:
     Title: 'First News'

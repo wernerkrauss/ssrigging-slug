@@ -3,67 +3,46 @@
 namespace Nightjar\Slug;
 
 use InvalidArgumentException;
-use UnexpectedValueException;
-use SilverStripe\ORM\DataObject;
-use SilverStripe\Forms\FieldList;
-use SilverStripe\ORM\DataExtension;
+use Override;
 use SilverStripe\Control\Controller;
+use SilverStripe\Core\Extension;
+use SilverStripe\Forms\FieldList;
+use SilverStripe\ORM\DataObject;
 use SilverStripe\View\Parsers\URLSegmentFilter;
+use UnexpectedValueException;
 
 /**
  * Adds a 'url slug' property to DataObject classes, in order for them to be able to be loaded via a URL
- * through a{@see SilverStripe\Control\Controller}. The typical use case for this is to view records related
- * to a {@see Page}, to be able to have a controller action that doesn't need to reference the ID ofthe record.
+ * through a{@see \SilverStripe\Control\Controller}. The typical use case for this is to view records related
+ * to a {@see Page}, to be able to have a controller action that doesn't need to reference the ID of the record.
  * E.g. /products/nice-jacket - where this is /pageType/relatedObject-notAPage
  *
  * To simplify the controller section of this purpose {@see SlugHandler}
  */
-class Slug extends DataExtension
+class Slug extends Extension
 {
     /**
      * Used to set {@see $active} to inactive, or 'link'
      */
-    const ACTIVE_NONE = null;
+    const null ACTIVE_NONE = null;
 
     /**
      * Used to set and check {@see $active} as a section (ancestor of 'current')
      */
-    const ACTIVE_SECTION = false;
+    const false ACTIVE_SECTION = false;
 
     /**
      * Used to set and check {@see $active} as the current object active in a request
      */
-    const ACTIVE_CURRENT = true;
+    const true ACTIVE_CURRENT = true;
 
-    private static $db = [
+    private static array $db = [
         'URLSlug' => 'Varchar(255)',
     ];
 
-    private static $indexes = [
+    private static array $indexes = [
         'URLSlug' => true,
     ];
-
-    /**
-     * The field on the owner that we should take the value from in order to generate a slug
-     *
-     * @var string
-     */
-    protected $fieldToSlug;
-
-    /**
-     * If we should restrict the slugging uniqueness to a certain subset of the owner class,
-     * this will be the name of the relation to filter by to detect uniqueness
-     *
-     * @var string|null
-     */
-    protected $relationName;
-
-    /**
-     * Whether or not we should update the URLSlug field when the field to slug changes
-     *
-     * @var boolean
-     */
-    protected $enforceParity;
 
     /**
      * The owner has been accessed via a route involving the URLSlug
@@ -71,33 +50,35 @@ class Slug extends DataExtension
      *
      * @var null|boolean {@see setSlugActive}
      */
-    protected $active = null;
+    protected ?bool $active = null;
 
     /**
      * Apply extension with configurable defaults
      *
-     * @param string  $fieldToSlug   The field on the owner to base the URL Slug from - defaults to 'Title'
-     * @param string  $relationName  Optional name of the has_one relationship to the owner's parent class/Page
+     * @param string $fieldToSlug The field on the owner that we should take the value from to generate a slug - defaults to 'Title'
+     * @param string $relationName Optional name of the has_one relationship to the owner's parent class/Page
      * @param boolean $enforceParity true to alter the URLSlug whenever the $fieldToSlug changes value (default: false)
      */
-    public function __construct($fieldToSlug = 'Title', $relationName = null, $enforceParity = false)
-    {
+    public function __construct(
+        protected $fieldToSlug = 'Title',
+        /**
+         * If we should restrict the slugging uniqueness to a certain subset of the owner class,
+         * this will be the name of the relation to filter by to detect uniqueness
+         */
+        protected $relationName = null,
+        protected $enforceParity = false
+    ) {
         parent::__construct();
-        $this->fieldToSlug = $fieldToSlug;
-        $this->relationName = $relationName;
-        $this->enforceParity = $enforceParity;
     }
 
+    #[Override]
     public function setOwner($owner)
     {
-        // parent method is set in a try, with a finally to clearOwner - so it is important we set it first,
-        // otherwise our InvalidArgumentException will be swallowed by a BadMethodCallException!
         parent::setOwner($owner);
-
         // throw an exception if the $relationName is invalid or not has_one
-        if ($this->relationName) {
-            $ownerClass = get_class($owner);
-            $valid = DataObject::getSchema()->hasOneComponent($ownerClass, $this->relationName);
+        if ($this->relationName && $owner) {
+            $ownerClass = $owner::class;
+            $valid = DataObject::getSchema()?->hasOneComponent($ownerClass, $this->relationName);
             if (!$valid) {
                 throw new InvalidArgumentException("$this->relationName is an invalid has_one on $ownerClass");
             }
@@ -134,7 +115,7 @@ class Slug extends DataExtension
     /**
      * Generate a url slug segment
      *
-     * @param  boolean $forceRegeneration
+     * @param boolean $forceRegeneration
      * @return string
      */
     public function getSlug($forceRegeneration = false)
@@ -166,13 +147,13 @@ class Slug extends DataExtension
         if ($updateSlug) {
             $owner->URLSlug = $this->getSlug($this->enforceParity);
 
-            $collisionList = DataObject::get(get_class($owner))->exclude('ID', $owner->ID);
+            $collisionList = DataObject::get($owner::class)->exclude(['ID' => $owner->ID]);
             $filter = ['URLSlug' => $owner->URLSlug];
             if ($this->relationName) {
                 $parentIDField = $this->relationName . 'ID';
                 $filter[$parentIDField] = $owner->$parentIDField;
                 // Also handle polymorphic relationships
-                $parentClassName = DataObject::getSchema()->hasOneComponent(get_class($owner), $this->relationName);
+                $parentClassName = DataObject::getSchema()->hasOneComponent($owner::class, $this->relationName);
                 if ($parentClassName === DataObject::class) {
                     $parentClassField = $this->relationName . 'Class';
                     $filter[$parentClassField] = $owner->$parentClassField;
@@ -181,7 +162,7 @@ class Slug extends DataExtension
 
             $count = 1;
             while ($collisionList->filter($filter)->exists()) {
-                $owner->URLSlug = $owner->URLSlug . $count++;
+                $owner->URLSlug .= $count++;
                 $filter['URLSlug'] = $owner->URLSlug;
             }
         } elseif ($slugHasChanged) {
@@ -218,11 +199,11 @@ class Slug extends DataExtension
         $link = null;
         $owner = $this->getOwner();
         $action = ($action) ? Controller::join_links($owner->URLSlug, $action) : $owner->URLSlug;
-        
+
         $relationName = $this->relationName;
         if ($relationName && ($parent = $owner->$relationName()) && $parent->hasMethod('Link')) {
             $link = $parent->Link($action);
-        } elseif (Controller::has_curr()) {
+        } elseif (Controller::curr() === null) {
             // Quite the assumption, but sufficient in most cases.
             $link = Controller::curr()->Link($action);
         }
@@ -282,10 +263,12 @@ class Slug extends DataExtension
     {
         if ($this->isCurrent()) {
             return 'current';
-        } elseif ($this->isSection()) {
-            return 'section';
-        } else {
-            return 'link';
         }
+
+        if ($this->isSection()) {
+            return 'section';
+        }
+
+        return 'link';
     }
 }

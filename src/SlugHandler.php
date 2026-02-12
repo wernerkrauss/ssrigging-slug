@@ -3,18 +3,18 @@
 namespace Nightjar\Slug;
 
 use LogicException;
-use SilverStripe\Core\Extension;
-use SilverStripe\ORM\DataObject;
+use SilverStripe\Control\Controller;
 use SilverStripe\Control\HTTPRequest;
 use SilverStripe\Control\HTTPResponse_Exception;
+use SilverStripe\Core\Extension;
 
 /**
  * This is for handling a request for a slugged DataObject, and should be applied to a Controller.
  *
  * One can either supply the method name (to get slugs from) as a string to the constructor,
- * or define a slug_trails {@see SilverStripe\Core\Config} property on the Controller.
+ * or define a slug_trails {@see \SilverStripe\Core\Config} property on the Controller.
  * The latter allows support for multiple slugged relationships to reside on the same
- * {@see SilverStripe\ORM\DataObject}, and the `slug_trails` property is an array map
+ * {@see \SilverStripe\ORM\DataObject}, and the `slug_trails` property is an array map
  * in the format of
  * [ $Trail => $RelationshipName, ... ]
  * where $Trail is the URL segment {@see $url_handlers} it is loaded over,
@@ -51,14 +51,7 @@ class SlugHandler extends Extension
     protected $slugs;
 
     /**
-     * Which function on the Controller will get us the initial DataObject?
-     *
-     * @var array
-     */
-    protected $dataSource;
-
-    /**
-     * Apply extension to {@see SilverStripe\Control\Controller}.
+     * Apply extension to {@see Controller}.
      * Supply a parameter as a shorthand if handling multiple slugs on the same object is unneeded.
      * Also takes the name of the initial getter function used to move from Controller to Model,
      * the default is set to 'getFailover' as this is nicely generic - so if this property is not set
@@ -66,13 +59,12 @@ class SlugHandler extends Extension
      * 'bare' and getter methods exist directly on it for each slugged object type (with no parent relation).
      *
      * @param string $relationship Relationship name (optional)
-     * @param string $dataSource getter function name
+     * @param string $dataSource getter function name; Which function on the Controller will get us the initial DataObject?
      */
-    public function __construct($relationship = null, $dataSource = 'getFailover')
+    public function __construct($relationship = null, protected $dataSource = 'getFailover')
     {
         parent::__construct();
         $this->slugs = $relationship ? ['' => $relationship] : null;
-        $this->dataSource = $dataSource;
     }
 
     /**
@@ -84,15 +76,15 @@ class SlugHandler extends Extension
      */
     protected function findSlug()
     {
-        /** @var SilverStripe\Control\Controller */
+        /** @var Controller */
         $owner = $this->getOwner();
         $request = $owner->getRequest();
-        
+
         // You're probably wondering about these variable names...
         $plot = $this->dataSource;
         $garden = $owner->$plot();
         if (!$garden) {
-            $mrMcGregors = get_class($owner);
+            $mrMcGregors = $owner::class;
             throw new LogicException("There is no garden in $mrMcGregors::$plot() to find Slugs in!");
         }
         $slime = $this->slugs;

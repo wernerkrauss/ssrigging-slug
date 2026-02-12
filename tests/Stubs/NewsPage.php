@@ -8,9 +8,11 @@ use SilverStripe\Control\Controller;
 
 class NewsPage extends DataObject implements TestOnly
 {
+    private static $table_name = 'NewsPage';
+
     private static $has_many = [
         'Articles' => Article::class,
-        'Journalists' => Journalist::class,
+        'Journalists' => Journalist::class . '.NewsPages',
     ];
 
     public function Link($action = null)

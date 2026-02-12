@@ -7,6 +7,8 @@ use SilverStripe\ORM\DataObject;
 
 class Journalist extends DataObject implements TestOnly
 {
+    private static $table_name = 'Journalist';
+
     // Slug extension applied in test setUp, so we can test different instantiation methods.
 
     private static $db = [

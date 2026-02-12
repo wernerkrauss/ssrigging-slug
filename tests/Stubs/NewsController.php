@@ -2,9 +2,9 @@
 
 namespace Nightjar\Slug\Tests\Stubs;
 
+use Override;
 use Nightjar\Slug\SlugHandler;
 use SilverStripe\Dev\TestOnly;
-use SilverStripe\View\SSViewer;
 use SilverStripe\Control\Controller;
 
 class NewsController extends Controller implements TestOnly
@@ -20,18 +20,13 @@ class NewsController extends Controller implements TestOnly
         'contributors' => 'Journalists',
     ];
 
+    #[Override]
     public function getViewer($action)
     {
-        $testTemplate = '' .
-            '<% if $ActiveSlug %>' .
-                // using Name as Title is a default fallback in framework
-                '$ActiveSlug.Title' .
-            '<% else %>' .
-                'Index ok' .
-            '<% end_if %>';
-        return SSViewer::fromString($testTemplate);
+        return parent::getViewer($action);
     }
 
+    #[Override]
     public function Link($action = null)
     {
         return 'news/';
